@@ -489,7 +489,7 @@ let armed=false;$('reset').onclick=e=>{if(!armed){armed=true;e.target.textConten
   armed=false;e.target.textContent='전체 초기화';S=[blank()];set={...DEF_SET,cuts:[...DEF_SET.cuts]};cur=0;loadSet();renderList();loadForm();render()};
 
 /* ---------- 학부모용 링크 ---------- */
-const CLAUDE_URL='https://claude.ai/artifact/2vA2TyJy6DpEVr3GCyCaxy';
+const CLAUDE_URL='https://baekmami-bit.github.io/report/';
 function autoBase(){const h=location.hostname;let framed=true;try{framed=window.top!==window}catch(e){}return !framed&&/^https?:$/.test(location.protocol)&&h&&!/claude|anthropic/i.test(h)?location.origin+location.pathname:CLAUDE_URL}
 function shareBase(){const b=String(set.base||'').trim().replace(/#.*$/,'');return /^https?:\/\//.test(b)?b:autoBase()}
 const B32='abcdefghijklmnopqrstuvwxyz234567';
