@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>국어 성적표 생성기</title>
+<meta name="robots" content="noindex,nofollow">
+<meta property="og:title" content="하이엔드 입학 테스트 성적표">
+<meta property="og:description" content="김정연 국어 · 학부모 안내용 성적 통지서">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Serif+KR:wght@600;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 학부모에게 보내는 공식 성적 통지서 — 단정하고 신뢰감 있게
+   IDEA: 학원 직인이 찍힌 A4 성적표 한 장(2쪽), 왼쪽은 입력 장부
+   PICTURE: 실시간으로 바뀌는 A4 성적표 미리보기 자체
+   COLOUR and TYPE: 흰 종이 + 먹색, 짙은 남청 #1d3f8f 한 가지, 평균 표식은 회색 / Noto Serif KR 제목 + Noto Sans KR 본문
+   LAYOUT: 왼쪽 입력 패널, 오른쪽 축소 미리보기, 좁은 화면에선 위아래 */
+:root{color-scheme:light dark;--bg:light-dark(#eef0f3,#15171b);--panel:light-dark(#ffffff,#1e2127);--ink:light-dark(#1b1d22,#e8eaee);--mute:light-dark(#5d6470,#9aa1ad);--line:light-dark(#d9dde3,#323741);--acc:light-dark(#1d3f8f,#8fb0ff);--field:light-dark(#f7f8fa,#262a31)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:20px;padding:20px max(2vw,14px);max-width:1500px;margin:0 auto}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}}
+.side{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;align-self:start;position:sticky;top:14px;max-height:calc(100vh - 28px);overflow:auto}
+@media(max-width:900px){.side{position:static;max-height:none}}
+.side h1{font:700 20px/1.25 "Noto Serif KR",serif;margin:0 0 4px}
+.side p.sub{margin:0 0 14px;color:var(--mute);font-size:13px}
+.tabs{display:flex;gap:4px;background:var(--field);padding:4px;border-radius:10px;margin-bottom:14px}
+.tabs button{flex:1;border:0;background:none;padding:9px 4px;border-radius:7px;font:500 14px inherit;font-family:inherit;color:var(--mute);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px #0002}
+.pane[hidden]{display:none}
+label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+input,textarea,select{width:100%;font:16px "Noto Sans KR",sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:9px 10px}
+textarea{resize:vertical;min-height:70px;font-size:14px}
+input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.scores{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:4px}
+.scores div{text-align:center}.scores span{display:block;font-size:12px;color:var(--mute)}
+.scores input{text-align:center;padding:9px 2px}
+.scores small{font-size:11px;color:var(--mute)}
+.hint{font-size:12px;color:var(--mute);margin:4px 0 0}
+.warn{color:#c0392b;font-size:12px;margin:4px 0 0;min-height:0}
+.list{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.chip{border:1px solid var(--line);background:var(--field);border-radius:99px;padding:6px 12px;font:14px inherit;font-family:inherit;color:var(--ink);cursor:pointer;min-height:36px}
+.chip[aria-current=true]{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#10131a)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:9px;padding:10px 14px;font:500 14px inherit;font-family:inherit;cursor:pointer;min-height:44px}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#10131a)}
+.btn:disabled{opacity:.5;cursor:wait}
+.acts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:16px}
+.acts .wide{grid-column:1/-1}
+.mini{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.mini .btn{min-height:36px;padding:6px 10px;font-size:13px}
+.status{font-size:13px;color:var(--mute);margin-top:8px;min-height:20px}
+.chk{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:14px}.chk input{width:18px;height:18px}
+.view{min-width:0}
+.viewbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;color:var(--mute);font-size:13px;flex-wrap:wrap}
+#preview{transform-origin:top left}
+#previewWrap{overflow:hidden}
+.sheet{display:flex;flex-direction:column;gap:18px}
+
+/* ===== 성적표 (종이) — 항상 흰 종이 ===== */
+.page{width:794px;height:1123px;background:#fff;color:#1b1d22;padding:46px 54px 40px;position:relative;font:12.5px/1.55 "Noto Sans KR",sans-serif;box-shadow:0 2px 14px #0000002a;overflow:hidden;color-scheme:light}
+.page *{color-scheme:light}
+.rh{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2.5px solid #1b1d22;padding-bottom:8px}
+.rh .brand{font:700 15px "Noto Serif KR",serif;letter-spacing:.02em}
+.rh .doc{font-size:11px;color:#5d6470}
+.ttl{display:flex;justify-content:space-between;align-items:flex-end;margin:16px 0 12px;gap:16px}
+.ttl h1{font:900 40px/1.1 "Noto Serif KR",serif;margin:0;color:#14171c;letter-spacing:-.035em}
+.ttl h1 em{font-style:normal;color:#1d3f8f}
+.page{word-break:keep-all;overflow-wrap:anywhere}
+table.q th{white-space:nowrap}
+.ttl .exam{margin:6px 0 0;color:#5d6470;font-size:12.5px}
+.seal{width:64px;height:64px;border:2px solid #b3261e;border-radius:6px;color:#b3261e;font:700 12px/1.2 "Noto Serif KR",serif;display:grid;place-items:center;text-align:center;transform:rotate(-6deg);flex:none;opacity:.85}
+table.info{width:100%;border-collapse:collapse;margin-bottom:16px}
+table.info th,table.info td{border:1px solid #c9ced6;padding:8px 6px;text-align:center;font-size:13px}
+table.info th{background:#f1f3f7;font-weight:500;color:#3d4450;width:9%}
+table.info td{font-weight:700;width:16%}
+.sum{display:grid;grid-template-columns:1.15fr 1fr 1fr 1fr;border:1px solid #c9ced6;margin-bottom:16px}
+.sum>div{padding:14px 16px;border-left:1px solid #c9ced6}.sum>div:first-child{border-left:0;background:#1d3f8f;color:#fff}
+.lab{display:block;font-size:11.5px;color:#5d6470;margin-bottom:2px}
+.sum>div:first-child .lab{color:#c9d6f5}
+.big b{font:900 46px/1 "Noto Sans KR",sans-serif;letter-spacing:-.02em}
+.big em{font-style:normal;font-size:15px;margin-left:3px;opacity:.85}
+.big small{display:block;font-size:11.5px;margin-top:6px;color:#dbe4fa}
+.lvl b{font:700 22px/1.2 "Noto Serif KR",serif;color:#1d3f8f}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin-top:10px}
+.steps i{height:7px;background:#e3e7ee;border-radius:2px}.steps i.on{background:#1d3f8f}
+.steps+div{display:flex;justify-content:space-between;font-size:10px;color:#8a919c;margin-top:3px}
+.cmp b{font:700 22px/1.2 "Noto Sans KR",sans-serif}
+.res{text-align:center;display:flex;flex-direction:column;justify-content:center;align-items:center}
+.res .stamp{font:700 30px/1 "Noto Serif KR",serif;padding:8px 14px 9px;border:3px double currentColor;border-radius:6px;margin:4px 0 6px;letter-spacing:.08em}
+.res.pass .stamp{color:#1d3f8f}.res.fail .stamp{color:#b3261e}.res.hold .stamp{color:#8a919c}
+.res .stamp{white-space:nowrap}
+.res small{font-size:11px;color:#5d6470}
+.chip .pm{margin-left:4px;font-size:11px;font-weight:700;display:inline}
+.cmp .d{font-size:12px;margin-top:6px;color:#3d4450}
+.up{color:#1d3f8f;font-weight:700}.dn{color:#b3261e;font-weight:700}
+h2.s{font:700 15px "Noto Sans KR",sans-serif;margin:0 0 8px;display:flex;align-items:baseline;gap:8px}
+h2.s small{font-weight:400;font-size:11px;color:#8a919c}
+table.area{width:100%;border-collapse:collapse;margin-bottom:8px}
+table.area th{font-weight:500;font-size:11.5px;color:#5d6470;border-bottom:1.5px solid #1b1d22;padding:6px 6px;text-align:center}
+table.area td{border-bottom:1px solid #e1e4ea;padding:6.5px 6px;text-align:center;font-size:13px}
+table.area td.l{text-align:left;font-weight:700}
+table.area td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+table.area tr.tot td{border-bottom:1.5px solid #1b1d22;background:#f6f7fa;font-weight:700}
+.bar{position:relative;height:14px;background:#eef0f4;border-radius:2px;width:100%}
+.bar>span{position:absolute;left:0;top:0;bottom:0;background:#1d3f8f;border-radius:0 3px 3px 0}
+.bar>i{position:absolute;top:-4px;bottom:-4px;width:2px;background:#6b717c;margin-left:-1px}
+.tag{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.t0{background:#e3ebfb;color:#173a86}.t1{background:#e8f1ea;color:#256437}.t2{background:#fdf1dc;color:#8a5a00}.t3{background:#fbe4e2;color:#a3221b}
+.legend{display:flex;gap:16px;font-size:11px;color:#5d6470;justify-content:flex-end;margin:4px 0 12px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend .k1{width:14px;height:9px;background:#1d3f8f;display:inline-block;border-radius:1px}
+.legend .k2{width:2px;height:12px;background:#6b717c;display:inline-block}
+.diff{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.diff>div{border:1px solid #d9dde3;padding:10px 12px;border-radius:4px}
+.diff b{font-size:18px}.diff .lab{margin:0}
+.diff .bar{height:8px;margin-top:6px}
+.op{background:#f6f7fa;border-left:3px solid #1d3f8f;padding:10px 14px;margin-bottom:10px;font-size:13px;line-height:1.75}
+.memo{border:1px solid #c9ced6;padding:10px 14px;min-height:64px;font-size:13px;line-height:1.7;white-space:pre-wrap}
+.memo .lab{margin-bottom:4px}
+.pf{position:absolute;left:54px;right:54px;bottom:22px;display:flex;justify-content:space-between;font-size:10px;color:#8a919c;border-top:1px solid #e1e4ea;padding-top:7px}
+.dg{display:grid;gap:0;margin-bottom:14px;border-top:1.5px solid #1b1d22}
+.dg>div{display:grid;grid-template-columns:86px 1fr;gap:12px;padding:6px 4px;border-bottom:1px solid #e1e4ea}
+.dg .a b{display:block;font-size:14px}.dg .a small{font-size:11px;color:#5d6470}
+.dg p{margin:0;font-size:12px;line-height:1.6}
+.dg p .tag{margin-right:6px}
+table.q{width:100%;border-collapse:collapse;font-size:11.2px}
+table.q th{font-weight:500;color:#5d6470;border-bottom:1.5px solid #1b1d22;padding:4px 4px;text-align:center;font-size:10.5px}
+table.q td{border-bottom:1px solid #eceef2;padding:2.4px 4px;text-align:center;line-height:1.35}
+table.q td.l{text-align:left}
+table.q tr.x td{background:#fdf3f2}
+table.q tr.x td.ck{color:#1b1d22;font-weight:500}
+table.q td.ck{color:#9aa0aa}
+.ox{font-weight:900;font-size:12px}.ox.o{color:#1d3f8f}.ox.x{color:#b3261e}
+.dl{font-size:10.5px;white-space:nowrap}
+.note{font-size:10.5px;color:#8a919c;margin-top:8px;line-height:1.55}
+.sign{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:8px;font-size:13px}
+.sign b{font:700 15px "Noto Serif KR",serif}
+#viewer{display:none}
+body.viewer .app{display:none}body.viewer #viewer{display:block}
+body.viewer{background:#e9ecf1}
+.vsheet{align-items:center;padding:24px 0 40px}
+.vbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px max(2vw,14px) 0;max-width:840px;margin:0 auto;color:#5d6470;font-size:13px}
+.vbar .btn{background:#fff;color:#1b1d22;border-color:#c9ced6}
+.vmsg{max-width:420px;margin:80px auto;padding:24px;text-align:center;background:#fff;color:#1b1d22;border-radius:10px;line-height:1.7}
+@media(max-width:820px){
+body.viewer .vsheet{padding:0;gap:0}
+body.viewer .page{width:100%;height:auto;padding:22px 16px 20px;box-shadow:none;font-size:13px;border-bottom:10px solid #e9ecf1}
+body.viewer .pf{position:static;margin-top:18px}
+body.viewer .ttl{margin:12px 0 12px;align-items:flex-start}
+body.viewer .ttl h1{font-size:27px}
+body.viewer .seal{width:46px;height:46px;font-size:10px}
+body.viewer table.info tr{display:grid;grid-template-columns:62px minmax(0,1fr) 62px minmax(0,1fr)}
+body.viewer table.info th,body.viewer table.info td{width:auto;margin:0 -1px -1px 0}
+body.viewer .sum{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+body.viewer .sum>div:nth-child(3){border-left:0}
+body.viewer .sum>div:nth-child(n+3){border-top:1px solid #c9ced6}
+body.viewer .big b{font-size:40px}
+body.viewer table.area th:nth-child(2),body.viewer table.area td:nth-child(2),body.viewer table.area th:nth-child(3),body.viewer table.area td:nth-child(3){display:none}
+body.viewer table.area td{padding:7px 3px;font-size:12.5px}
+body.viewer .legend{flex-wrap:wrap}
+body.viewer .diff{grid-template-columns:minmax(0,1fr)}
+body.viewer .dg>div{grid-template-columns:62px minmax(0,1fr);gap:8px}
+body.viewer table.q th:nth-child(2),body.viewer table.q td:nth-child(2),body.viewer table.q th:nth-child(4),body.viewer table.q td:nth-child(4){display:none}
+body.viewer table.q td{padding:4px 3px}
+}
+@media print{body{background:#fff}.side,.viewbar,.vbar{display:none}body.viewer .page{border:0}.app{display:block;padding:0}#previewWrap{height:auto!important;overflow:visible}#preview{transform:none!important}.sheet{gap:0}.page{box-shadow:none;break-after:page}@page{size:A4;margin:0}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <h1>국어 성적표 생성기</h1>
+    <p class="sub">2027학년도 예비고1 하이엔드 입학 테스트 · 25문항</p>
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-t="one">학생 입력</button>
+      <button role="tab" aria-selected="false" data-t="bulk">일괄 붙여넣기</button>
+      <button role="tab" aria-selected="false" data-t="set">설정</button>
+    </div>
+
+    <section class="pane" id="p-one">
+      <div class="list" id="list"></div>
+      <div class="mini">
+        <button class="btn" id="add">＋ 학생 추가</button>
+        <button class="btn" id="del">현재 학생 삭제</button>
+      </div>
+      <div class="row2">
+        <div><label class="f" for="i-name">이름</label><input id="i-name" autocomplete="off"></div>
+        <div><label class="f" for="i-school">학교</label><input id="i-school" autocomplete="off"></div>
+      </div>
+      <div class="row2">
+        <div><label class="f" for="i-grade">학년</label><input id="i-grade" autocomplete="off" placeholder="3"></div>
+        <div><label class="f" for="i-date">응시일</label><input id="i-date" type="date"></div>
+      </div>
+      <label class="f">영역별 정답 수</label>
+      <div class="scores" id="scores"></div>
+      <label class="f" for="i-wrong">틀린 문항 번호 <small>(선택 · 입력하면 영역 점수가 자동 계산되고 문항별 분석이 채워집니다)</small></label>
+      <input id="i-wrong" placeholder="예: 9 10 14 17 20 24 25   (다 맞았으면 0)" autocomplete="off">
+      <p class="warn" id="warn"></p>
+      <label class="f" for="i-pass">합격 여부</label>
+      <select id="i-pass"><option value="">자동 (합격 기준 점수로 판정)</option><option value="합격">합격</option><option value="불합격">불합격</option><option value="보류">보류 / 추후 안내</option></select>
+      <p class="hint" id="passHint"></p>
+      <label class="f" for="i-memo">선생님 코멘트 <small>(선택)</small></label>
+      <textarea id="i-memo" placeholder="수업 태도, 반 배정, 상담 안내 등"></textarea>
+    </section>
+
+    <section class="pane" id="p-bulk" hidden>
+      <p class="hint" style="margin-top:0">엑셀·구글시트에서 아래 순서로 열을 맞춰 복사한 뒤 붙여넣으세요. 머리글 행은 있어도 됩니다.</p>
+      <p class="hint"><b>이름 · 학교 · 학년 · 화법 · 독서 · 문학 · 작문 · 문법 · 오답번호(선택) · 합불(선택: 합격/불합격/보류)</b></p>
+      <textarea id="bulk" style="min-height:180px;font-size:13px" placeholder="이름	학교	학년	화법	독서	문학	작문	문법	오답번호
+김서윤	백석중	3				9 10 14 17 20 24 25
+박도현	백석중	3	2	4	5	2	3"></textarea>
+      <div class="mini">
+        <button class="btn pri" id="bulkAdd">목록에 추가</button>
+        <button class="btn" id="bulkReplace">기존 목록 바꾸기</button>
+      </div>
+      <p class="status" id="bulkMsg"></p>
+    </section>
+
+    <section class="pane" id="p-set" hidden>
+      <label class="f" for="s-academy">학원명</label><input id="s-academy">
+      <label class="f" for="s-title">성적표 제목</label><input id="s-title">
+      <label class="f" for="s-exam">시험명</label><input id="s-exam">
+      <label class="f" for="s-teacher">담당 선생님</label><input id="s-teacher" placeholder="비워두면 서명란 생략">
+      <label class="f" for="s-base">링크 주소 <small>(비워두면 자동)</small></label><input id="s-base" inputmode="url" autocomplete="off">
+      <p class="hint" id="baseHint"></p>
+      <label class="f" for="s-pass">합격 기준 점수 (100점 환산, 이상이면 합격)</label><input id="s-pass" type="number" inputmode="numeric">
+      <label class="f">성취 수준 기준 (100점 환산)</label>
+      <div class="row2" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+        <div><span class="hint">최상위권 ≥</span><input id="s-c0" type="number" inputmode="numeric"></div>
+        <div><span class="hint">상위권 ≥</span><input id="s-c1" type="number" inputmode="numeric"></div>
+        <div><span class="hint">중위권 ≥</span><input id="s-c2" type="number" inputmode="numeric"></div>
+      </div>
+      <label class="chk"><input type="checkbox" id="s-avg"> 응시자 평균과 비교 표시 (2명 이상일 때)</label>
+      <label class="chk"><input type="checkbox" id="s-seal"> 직인 표시</label>
+      <button class="btn" id="reset" style="margin-top:14px;width:100%">전체 초기화</button>
+    </section>
+
+    <div class="acts">
+      <button class="btn pri wide" id="mkLink">학부모용 링크 만들기</button>
+      <button class="btn" id="pvLink">학부모 화면 미리보기</button>
+      <button class="btn" id="allLinks">전체 학생 링크</button>
+    </div>
+    <div id="linkBox" hidden>
+      <label class="f" for="linkTxt" id="linkLab"></label>
+      <textarea id="linkTxt" readonly style="min-height:92px;font-size:12.5px"></textarea>
+      <div class="mini"><button class="btn pri" id="copyLink">복사</button><a class="btn" id="openLink" target="_blank" rel="noopener">새 창에서 열기</a></div>
+    </div>
+    <p class="status" id="msg"></p>
+  </aside>
+
+  <main class="view">
+    <div class="viewbar"><span id="vinfo"></span><span>A4 · 2쪽</span></div>
+    <div id="previewWrap"><div id="preview" class="sheet"></div></div>
+  </main>
+</div>
+<div id="viewer"></div>
+<script>
+{
+const AREAS=[{k:'화법',r:'1~3',n:3,from:1},{k:'독서',r:'4~10',n:7,from:4},{k:'문학',r:'11~17',n:7,from:11},{k:'작문',r:'18~20',n:3,from:18},{k:'문법',r:'21~25',n:5,from:21}];
+const Q=[
+['화법','사회자의 발화 전략','중','질문·요약·추가 의견 요청을 실제 발화에서 찾기'],
+['화법','토의 흐름과 학생 발화','중','앞선 제안에 대한 반응과 새 화제 제시 구별하기'],
+['화법','디지털 발자국 자료 종합','중상','개인 정보 보호·관리 방법·기록 보존을 함께 고려하기'],
+['독서','미술 사조의 세부 내용','중','형태와 색채, 구도와 감정 표현을 사조별로 구별하기'],
+['독서','미학 관점을 새 사례에 적용','상','본문과 보기의 관점을 보편성·상대성 기준으로 비교하기'],
+['독서','아름다움에 관한 두 관점','중상','사물 자체의 특질과 감상자의 즐거움 구별하기'],
+['독서','약물의 흡수·분포 내용','중','확산 방향과 혈액 도달·조직 분포 과정 확인하기'],
+['독서','약물의 상태와 개념 구별','중상','약물과 약제를 구별하고 대사 전후 상태 확인하기'],
+['독서','분포 용적 계산·사례 적용','상','혈액에 도달한 양을 계산한 뒤 분포 용적 비교하기'],
+['독서','그래프 해석과 시간차 추론','상','두 최고점의 시간차와 약물 이동 속도 연결하기'],
+['문학','소설의 사건과 인물 행동','중','활쏘기 시범 전후 인물별 행동을 본문에서 찾기'],
+['문학','소설의 서술상 특징','중상','두 대목이 누구의 시각과 내면을 보여 주는지 확인하기'],
+['문학','인물의 심리와 태도','중상','말과 행동을 근거로 인물의 동기 판단하기'],
+['문학','보기의 관점을 소설에 적용','상','자기 수양과 과시·흥밋거리의 기준을 행동에 적용하기'],
+['문학','두 시의 이미지와 효과','중상','잎이 내려가는 이미지와 작품별 계절감 연결하기'],
+['문학','시어의 의미와 기능','중상','인식의 전환과 특정 자연 현상에 대한 주목 구별하기'],
+['문학','보기의 관점을 두 시에 적용','상','자연에 투영된 정서와 인식의 확장 구별하기'],
+['작문','초고에 반영된 내용','중','설문 결과와 구체적 경험의 제시 여부 구별하기'],
+['작문','조건에 맞는 표현 전략','중상','글의 흐름, 비유법, 설의법을 모두 충족하는지 보기'],
+['작문','자료를 활용한 초고 보완','상','자료가 직접 뒷받침하는 범위와 보완 위치 확인하기'],
+['문법','파생어의 형성','중상','접사의 위치와 결합 전후 품사 변화 확인하기'],
+['문법','대등·종속으로 이어진 문장','중상','연결 어미와 함께 앞뒤 절의 의미 관계 확인하기'],
+['문법','피동 표현의 사용 의도','중상','결과 상태의 강조와 행위 주체의 생략 의도 구별하기'],
+['문법','파생 명사와 용언의 명사형','상','수식어가 꾸미는 대상과 서술 기능 유지 여부 확인하기'],
+['문법','주동문과 사동문의 대응','상','주동문과 사동문을 바꾸며 문장 성분의 변화 확인하기']];
+const DIFFS=['중','중상','상'];
+const DIFFNAME={'중':'중 · 기본 확인','중상':'중상 · 비교/조건 적용','상':'상 · 복합 적용'};
+const COMMENT={
+'화법':['사회자의 발화 전략과 토의 흐름을 정확히 파악했고, 여러 자료를 종합하는 문항까지 안정적으로 해결했습니다.','발화의 역할은 파악하고 있으나, 개인 정보 보호·관리 방법·기록 보존처럼 여러 자료를 함께 고려하는 종합 문항(3번)에서 점검이 필요합니다.','질문·요약·추가 의견 요청 등 발화의 기능을 실제 대화 속에서 찾아내는 연습부터 권합니다. 발화마다 "이 말이 토의에서 하는 역할"을 적어 보는 훈련이 효과적입니다.'],
+'독서':['미학 관점 비교, 분포 용적 계산, 그래프 해석 등 고난도 적용 문항까지 해결해 고교 독서에 필요한 독해·추론력을 갖추었습니다.','지문의 세부 내용 확인은 안정적이지만, 관점을 새 사례에 적용하거나(5번) 수치·그래프를 지문의 개념과 연결하는(9~10번) 단계에서 보완이 필요합니다.','문단별 핵심 개념을 정리하고 개념 사이의 관계(원인·결과, 비교·대조)를 구조화하는 기본 독해 훈련이 우선입니다. 이후 표·그래프 적용 문항으로 확장하길 권합니다.'],
+'문학':['인물의 행동과 심리, 서술 방식, 시어의 기능을 근거 중심으로 판단하며 〈보기〉 관점 적용 문항까지 해결했습니다.','작품 내용은 파악하고 있으나, 〈보기〉의 관점을 인물의 행동이나 시구에 적용하는 문항(14·17번)에서 판단 기준을 정교하게 세우는 연습이 필요합니다.','사건·인물 관계와 시의 화자·정서를 먼저 정리하는 기본 감상 훈련부터 다져야 합니다. 선지 판단 시 반드시 본문 근거를 표시하는 습관을 권합니다.'],
+'작문':['초고 분석, 조건에 맞는 표현 전략, 자료 활용 범위를 모두 정확히 판단했습니다.','초고 내용 파악은 되지만, 〈조건〉(글의 흐름·비유법·설의법)을 빠짐없이 확인하거나 자료가 직접 뒷받침하는 범위를 판단하는 과정(20번)의 점검이 필요합니다.','〈조건〉을 하나씩 체크하며 선지를 소거하는 습관과, 초고의 각 부분을 자료와 대응시키는 연습이 필요합니다.'],
+'문법':['단어 형성, 문장 구조, 피동·사동 개념을 사례에 정확히 적용했습니다. 고1 문법 심화 과정으로 바로 진입할 수 있습니다.','기본 개념은 갖추었으나, 파생 명사와 용언의 명사형 구별(24번), 주동·사동 대응(25번)처럼 정교한 구별이 필요한 문항에서 개념 재정리가 필요합니다.','형태소·품사·문장 성분 등 기초 개념 정리가 우선이며, 개념 학습 후 사례 적용 문제로 단계적으로 확장하길 권합니다.']};
+const LV=[['우수','t0'],['양호','t1'],['보완 필요','t2'],['집중 보완','t3']];
+const lvOf=r=>r>=.85?0:r>=.6?1:r>=.4?2:3;
+const tierOf=r=>r>=.85?0:r>=.5?1:2;
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+
+const DEF_SET={academy:'김정연 국어',title:'하이엔드 입학 테스트 성적표',exam:'2027학년도 예비고1 하이엔드 입학 테스트 · 국어영역',teacher:'김정연',cuts:[88,72,52],avg:true,seal:true,pass:60,base:''};
+const blank=()=>({name:'',school:'',grade:'',date:today(),sc:{},wrong:'',memo:'',pass:''});
+const SAMPLE=[
+{name:'김서윤',school:'백석중',grade:'3',date:today(),sc:{},wrong:'9 10 14 17 20 24 25',memo:'수업 집중도가 높고 질문을 적극적으로 하는 학생입니다. 고난도 적용 문항 위주의 하이엔드반 수업에서 충분히 성장할 수 있다고 판단합니다.'},
+{name:'박도현',school:'백석중',grade:'3',date:today(),sc:{'화법':2,'독서':4,'문학':5,'작문':2,'문법':3},wrong:'',memo:''},
+{name:'이하린',school:'백신중',grade:'3',date:today(),sc:{},wrong:'5 9 10 12 14 17 20 23 24 25',memo:''}];
+
+let S,set,cur=0;
+try{const d=JSON.parse(localStorage.getItem('kr-report-v1')||'null');if(d&&Array.isArray(d.S)&&d.S.length){S=d.S;set={...DEF_SET,...d.set};S.forEach(x=>{if(x.pass==null)x.pass=''})}}catch(e){}
+if(!S){S=SAMPLE.map(x=>({...x,sc:{...x.sc}}));set={...DEF_SET}}
+const persist=()=>{try{localStorage.setItem('kr-report-v1',JSON.stringify({S,set}))}catch(e){}};
+
+function parseWrong(t){
+  t=String(t||'').trim(); if(!t) return null;
+  if(/^(0|없음|x|X|-)$/.test(t)) return {set:new Set(),bad:[]};
+  const set=new Set(),bad=[];
+  for(const p of t.split(/[\s,./·]+/).filter(Boolean)){
+    const m=p.match(/^(\d+)(?:~|-)(\d+)$/);
+    if(m){for(let i=+m[1];i<=+m[2];i++) (i>=1&&i<=25)?set.add(i):bad.push(i);continue}
+    const n=+p; (Number.isInteger(n)&&n>=1&&n<=25)?set.add(n):bad.push(p);
+  }
+  return {set,bad};
+}
+function calc(s){
+  const w=parseWrong(s.wrong); const items=!!w; const area={}; let filled=items;
+  for(const a of AREAS){
+    if(items){let c=a.n;for(let i=a.from;i<a.from+a.n;i++) if(w.set.has(i)) c--;area[a.k]=c}
+    else{const v=s.sc?.[a.k];const n=v===''||v==null?null:Math.max(0,Math.min(a.n,Math.round(+v)));area[a.k]=Number.isFinite(n)?n:null;if(area[a.k]!=null) filled=true}
+  }
+  const complete=AREAS.every(a=>area[a.k]!=null);
+  const correct=AREAS.reduce((t,a)=>t+(area[a.k]||0),0);
+  const res={items,wrong:w?w.set:new Set(),bad:w?w.bad:[],area,correct,score:correct*4,complete,filled};
+  if(items){res.diff={};for(const d of DIFFS){const ids=Q.map((q,i)=>q[2]===d?i+1:0).filter(Boolean);res.diff[d]={n:ids.length,c:ids.filter(i=>!w.set.has(i)).length}}}
+  return res;
+}
+function levelOf(score){const c=set.cuts;return score>=c[0]?0:score>=c[1]?1:score>=c[2]?2:3}
+const LVNAME=['최상위권','상위권','중위권','기본 보강'];
+function verdict(s,r){
+  const cut=+set.pass||0,auto=r.score>=cut;
+  const v=s.pass||(auto?'합격':'불합격');
+  if(v==='보류') return {t:'보류',c:'hold',note:'결과는 별도로 안내드립니다'};
+  return {t:v,c:v==='합격'?'pass':'fail',note:s.pass?'담당 선생님 판정':`합격 기준 ${cut}점 이상`};
+}
+function cohort(){
+  if(FIXED_CO!==undefined) return FIXED_CO;
+  const done=S.map(calc).filter(r=>r.complete);
+  if(!set.avg||done.length<2) return null;
+  const avg={};for(const a of AREAS) avg[a.k]=done.reduce((t,r)=>t+r.area[a.k],0)/done.length;
+  return {n:done.length,avg,score:done.reduce((t,r)=>t+r.score,0)/done.length};
+}
+const pct=v=>Math.round(v*100);
+const fmtGrade=g=>{g=String(g||'').trim();return /^\d+$/.test(g)?g+'학년':g};
+const fmtDate=d=>{if(!d)return '';const [y,m,dd]=d.split('-');return `${y}. ${+m}. ${+dd}.`};
+
+function overall(s,r){
+  const nm=s.name?`${s.name} 학생은`:'학생은';
+  let t=`${nm} 25문항 중 ${r.correct}문항을 맞혀 ${r.score}점(100점 환산)을 받았으며, 본 테스트 기준 <b>${LVNAME[levelOf(r.score)]}</b> 수준입니다. `;
+  const rs=AREAS.map(a=>({k:a.k,r:r.area[a.k]/a.n}));
+  const mx=Math.max(...rs.map(x=>x.r)),mn=Math.min(...rs.map(x=>x.r));
+  if(mn===1) t+='전 영역에서 만점을 기록해 고교 국어 학습에 필요한 독해·추론·적용 능력을 고르게 갖추었습니다. ';
+  else if(mx===mn) t+=`다섯 영역의 정답률이 ${pct(mx)}%로 고르게 나타나, 특정 영역보다 문항 유형(적용·추론) 중심의 보완이 효과적입니다. `;
+  else{
+    const best=rs.filter(x=>x.r===mx).map(x=>x.k),worst=rs.filter(x=>x.r===mn).map(x=>x.k);
+    t+=`${best.join('·')} 영역(정답률 ${pct(mx)}%)에서 가장 강점을 보였고, ${worst.join('·')} 영역(정답률 ${pct(mn)}%)의 보완이 우선 과제입니다. `;
+  }
+  if(r.items){
+    const h=r.diff['상'],m=r.diff['중'],mm=r.diff['중상'];const hr=h.c/h.n,br=(m.c+mm.c)/(m.n+mm.n);
+    if(hr>=.75) t+=`난도 '상'의 복합 적용 문항 ${h.n}개 중 ${h.c}개를 해결해, 고난도 문항에서도 높은 해결력을 보였습니다.`;
+    else if(br>=.75) t+=`기본·비교 문항은 안정적으로 해결했으나(정답률 ${pct(br)}%), 난도 '상' 문항은 ${h.n}개 중 ${h.c}개에 그쳤습니다. 조건과 관점을 끝까지 적용하는 정교한 풀이 습관을 기르면 점수가 크게 오를 수 있습니다.`;
+    else t+=`기본 확인 문항부터 정답률을 끌어올린 뒤, 비교·조건 적용 문항으로 단계적으로 확장하는 학습을 권합니다.`;
+  } else t+='틀린 문항은 시간 제한 없이 다시 풀고 정답 근거를 설명해 보면, 개념 이해·조건 적용·시간 배분 중 어디를 보완할지 확인할 수 있습니다.';
+  return t;
+}
+
+function report(s,r,co){
+  const lv=levelOf(r.score);
+  const head=`<div class="rh"><span class="brand">${esc(set.academy)}</span><span class="doc">학부모 안내용 성적 통지서 · 국어영역</span></div>`;
+  const foot=p=>`<div class="pf"><span>${esc(set.exam)}</span><span>${esc(s.name)} · ${p}/2</span></div>`;
+  const areaRows=AREAS.map(a=>{const c=r.area[a.k],rr=c/a.n,l=lvOf(rr);const av=co?co.avg[a.k]/a.n:null;
+    return `<tr><td class="l">${a.k}</td><td class="n">${a.r}번</td><td class="n">${a.n}</td><td class="n"><b>${c}</b></td><td class="n">${pct(rr)}%</td>${co?`<td class="n">${pct(av)}%</td>`:''}<td style="width:${co?30:38}%"><div class="bar"><span style="width:${rr*100}%"></span>${co?`<i style="left:${av*100}%"></i>`:''}</div></td><td><span class="tag ${LV[l][1]}">${LV[l][0]}</span></td></tr>`}).join('');
+  const totR=r.correct/25;
+  const p1=`<div class="page">${head}
+  <div class="ttl"><div><h1>${titleHTML(set.title)}</h1><p class="exam">${esc(set.exam)}</p></div>${set.seal?`<div class="seal">${esc(set.academy).replace(/\s+/,'<br>')}</div>`:''}</div>
+  <table class="info"><tr><th>이름</th><td>${esc(s.name)}</td><th>학교</th><td>${esc(s.school)}</td><th>학년</th><td>${esc(fmtGrade(s.grade))}</td><th>응시일</th><td>${esc(fmtDate(s.date))}</td></tr></table>
+  <div class="sum">
+    <div class="big"><span class="lab">총점</span><b>${r.score}</b><em>/ 100점</em><small>${r.correct}/25문항 정답 · 문항당 4점</small></div>
+    <div class="lvl"><span class="lab">성취 수준</span><b>${LVNAME[lv]}</b><div class="steps">${[3,2,1,0].map(i=>`<i class="${i>=lv?'on':''}"></i>`).join('')}</div><div><span>기본 보강</span><span>최상위권</span></div></div>
+    ${co?`<div class="cmp"><span class="lab">응시자 평균 (${co.n}명)</span><b>${co.score.toFixed(1)}점</b><div class="d">평균 대비 ${r.score-co.score>=0?`<span class="up">▲ ${(r.score-co.score).toFixed(1)}점</span>`:`<span class="dn">▼ ${(co.score-r.score).toFixed(1)}점</span>`}</div></div>`
+       :`<div class="cmp"><span class="lab">전체 정답률</span><b>${pct(totR)}%</b><div class="d">오답 ${25-r.correct}문항</div></div>`}
+    ${(()=>{const v=verdict(s,r);return `<div class="res ${v.c}"><span class="lab">하이엔드반 입학 결과</span><span class="stamp">${v.t}</span><small>${v.note}</small></div>`})()}
+  </div>
+  <h2 class="s">영역별 성적 <small>비중은 문항 수 기준</small></h2>
+  <table class="area"><thead><tr><th style="text-align:left">영역</th><th>문항</th><th>문항 수</th><th>정답</th><th>정답률</th>${co?'<th>평균</th>':''}<th>정답률 그래프</th><th>평가</th></tr></thead>
+  <tbody>${areaRows}<tr class="tot"><td class="l">합계</td><td class="n">1~25번</td><td class="n">25</td><td class="n">${r.correct}</td><td class="n">${pct(totR)}%</td>${co?`<td class="n">${pct(co.score/100)}%</td>`:''}<td><div class="bar"><span style="width:${totR*100}%"></span>${co?`<i style="left:${co.score}%"></i>`:''}</div></td><td><span class="tag ${LV[lvOf(totR)][1]}">${LV[lvOf(totR)][0]}</span></td></tr></tbody></table>
+  <div class="legend"><span><i class="k1"></i>${esc(s.name)||'학생'} 정답률</span>${co?'<span><i class="k2"></i>응시자 평균</span>':''}</div>
+  ${r.items?`<h2 class="s">난도별 정답률 <small>예상 난도는 분석 의견</small></h2><div class="diff">${DIFFS.map(d=>{const x=r.diff[d];return `<div><span class="lab">${DIFFNAME[d]}</span><b>${x.c}</b> / ${x.n}문항 · ${pct(x.c/x.n)}%<div class="bar"><span style="width:${x.c/x.n*100}%"></span></div></div>`}).join('')}</div>`:''}
+  <h2 class="s">종합 의견</h2>
+  <div class="op">${overall(s,r)}</div>
+  ${String(s.memo||'').trim()?`<div class="memo"><span class="lab">담당 선생님 코멘트</span>${esc(String(s.memo).trim())}</div>`:''}
+  ${foot(1)}</div>`;
+
+  const dg=AREAS.map(a=>{const c=r.area[a.k],rr=c/a.n;const miss=r.items?[...r.wrong].filter(i=>i>=a.from&&i<a.from+a.n).sort((x,y)=>x-y):[];
+    return `<div><div class="a"><b>${a.k}</b><small>${c}/${a.n} · ${pct(rr)}%</small></div><p><span class="tag ${LV[lvOf(rr)][1]}">${LV[lvOf(rr)][0]}</span>${COMMENT[a.k][tierOf(rr)]}${miss.length?` <span style="color:#a3221b">오답: ${miss.join(', ')}번</span>`:''}</p></div>`}).join('');
+  const qRows=Q.map((q,i)=>{const n=i+1,x=r.items&&r.wrong.has(n);
+    return `<tr class="${x?'x':''}"><td>${n}</td><td>${q[0]}</td><td class="l">${q[1]}</td><td class="dl">${q[2]}</td>${r.items?`<td><span class="ox ${x?'x':'o'}">${x?'✕':'○'}</span></td>`:''}<td class="l ck">${q[3]}</td></tr>`}).join('');
+  const p2=`<div class="page">${head}
+  <h2 class="s" style="margin-top:14px">영역별 진단</h2>
+  <div class="dg">${dg}</div>
+  <h2 class="s">25문항 분석표 <small>${r.items?'틀린 문항(✕)은 점검 사항을 확인해 주세요':'틀린 문항 번호를 찾아 점검 사항을 확인해 주세요'}</small></h2>
+  <table class="q"><thead><tr><th style="width:5%">번호</th><th style="width:7%">영역</th><th style="width:27%;text-align:left">평가 요소</th><th style="width:6%">난도</th>${r.items?'<th style="width:6%">결과</th>':''}<th style="text-align:left">오답 시 점검 사항</th></tr></thead><tbody>${qRows}</tbody></table>
+  <p class="note">영역과 평가 요소는 시험지·해설에 근거했으며, 예상 난도와 점검 사항은 분석 의견입니다. 난도: 중 기본 확인 · 중상 비교 또는 조건 적용 · 상 복합 적용 또는 정교한 구별. 성취 수준은 본 테스트 기준이며 공식 등급과 무관합니다.</p>
+  ${set.teacher?`<div class="sign"><span>${esc(fmtDate(s.date))}</span><span>담당</span><b>${esc(set.teacher)}</b></div>`:''}
+  ${foot(2)}</div>`;
+  return p1+p2;
+}
+function titleHTML(t){t=esc(t);return t.replace(/(성적표|성적통지서|결과표)$/,'<em>$1</em>')}
+function emptyPage(msg){return `<div class="page" style="display:grid;place-items:center;color:#8a919c;font-size:15px;text-align:center">${msg}</div>`}
+
+/* ---------- UI ---------- */
+$('scores').innerHTML=AREAS.map(a=>`<div><span>${a.k}</span><input id="sc-${a.k}" type="number" inputmode="numeric" min="0" max="${a.n}"><small>/ ${a.n}</small></div>`).join('');
+function renderList(){
+  $('list').innerHTML=S.map((s,i)=>{const r=calc(s),v=r.complete?verdict(s,r):null;return `<button class="chip" data-i="${i}" aria-current="${i===cur}">${esc(s.name)||'(이름 없음)'}${v&&v.c!=='hold'?`<span class="pm">${v.c==='pass'?'합':'불'}</span>`:''}</button>`}).join('');
+}
+function loadForm(){
+  const s=S[cur];$('i-name').value=s.name;$('i-school').value=s.school;$('i-grade').value=s.grade;$('i-date').value=s.date||'';$('i-wrong').value=s.wrong;$('i-memo').value=s.memo;$('i-pass').value=s.pass||'';
+  syncScores();
+}
+function syncScores(){
+  const s=S[cur],r=calc(s);
+  for(const a of AREAS){const el=$('sc-'+a.k);el.disabled=r.items;el.value=r.items?r.area[a.k]:(s.sc[a.k]??'')}
+  const w=[];if(r.bad.length) w.push(`1~25 범위를 벗어난 값 무시: ${r.bad.join(', ')}`);
+  if(!r.items) for(const a of AREAS){const v=s.sc[a.k];if(v!==''&&v!=null&&(+v>a.n||+v<0)) w.push(`${a.k}은 0~${a.n} 사이로 입력하세요`)}
+  $('warn').textContent=w.join(' · ');
+  $('passHint').textContent=r.complete?`자동 판정: ${r.score}점 → ${r.score>=(+set.pass||0)?'합격':'불합격'} (기준 ${set.pass}점)`:'';
+  renderList();
+}
+let raf=0;
+function render(){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{
+  const s=S[cur],r=calc(s),co=cohort();
+  $('linkBox').hidden=true;
+  $('preview').innerHTML=r.complete?report(s,r,co):emptyPage('이름과 영역별 정답 수(또는 틀린 문항 번호)를 입력하면<br>성적표가 바로 만들어집니다.');
+  $('vinfo').textContent=`${cur+1} / ${S.length}명${co?` · 응시자 평균 ${co.score.toFixed(1)}점`:''}`;
+  fit();persist();
+})}
+function fit(){const w=$('previewWrap').clientWidth,k=Math.min(1,w/794);const p=$('preview');p.style.transform=`scale(${k})`;$('previewWrap').style.height=p.scrollHeight*k+'px'}
+new ResizeObserver(fit).observe($('previewWrap'));
+
+const bind=(id,key)=>$(id).addEventListener('input',e=>{S[cur][key]=e.target.value;if(key==='name'||key==='pass')renderList();if(key==='wrong')syncScores();render()});
+bind('i-name','name');bind('i-school','school');bind('i-grade','grade');bind('i-date','date');bind('i-wrong','wrong');bind('i-memo','memo');bind('i-pass','pass');
+for(const a of AREAS) $('sc-'+a.k).addEventListener('input',e=>{S[cur].sc[a.k]=e.target.value;syncScores();render()});
+$('list').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;cur=+b.dataset.i;renderList();loadForm();render()});
+$('add').onclick=()=>{S.push(blank());cur=S.length-1;renderList();loadForm();render();$('i-name').focus()};
+$('del').onclick=()=>{S.splice(cur,1);if(!S.length)S.push(blank());cur=Math.min(cur,S.length-1);renderList();loadForm();render()};
+
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));for(const t of['one','bulk','set'])$('p-'+t).hidden=t!==b.dataset.t});
+
+function parseBulk(txt){
+  const out=[];
+  for(const line of txt.split(/\r?\n/)){
+    if(!line.trim())continue;
+    const c=(line.includes('\t')?line.split('\t'):line.split(',')).map(x=>x.trim());
+    if(c[0]==='이름'||/^이름/.test(c[0]))continue;
+    const s=blank();s.name=c[0]||'';s.school=c[1]||'';s.grade=c[2]||'';
+    AREAS.forEach((a,i)=>{const v=c[3+i];if(v!==undefined&&v!=='')s.sc[a.k]=v});
+    s.wrong=(c[8]||'').trim();const pv=(c[9]||'').trim();s.pass=/^불/.test(pv)?'불합격':/^합/.test(pv)?'합격':/^보/.test(pv)?'보류':'';
+    out.push(s);
+  }
+  return out;
+}
+function doBulk(replace){
+  const rows=parseBulk($('bulk').value);
+  if(!rows.length){$('bulkMsg').textContent='붙여넣은 행이 없습니다.';return}
+  const bad=rows.filter(s=>!calc(s).complete).map(s=>s.name||'(이름 없음)');
+  if(replace)S=rows;else{if(S.length===1&&!S[0].name&&!calc(S[0]).filled)S=[];S.push(...rows)}
+  cur=replace?0:S.length-rows.length;renderList();loadForm();render();
+  $('bulkMsg').textContent=`${rows.length}명 추가됨.`+(bad.length?` 점수가 비어 있는 학생: ${bad.join(', ')}`:'');
+}
+$('bulkAdd').onclick=()=>doBulk(false);$('bulkReplace').onclick=()=>doBulk(true);
+
+function loadSet(){$('s-academy').value=set.academy;$('s-title').value=set.title;$('s-exam').value=set.exam;$('s-teacher').value=set.teacher;set.cuts.forEach((v,i)=>$('s-c'+i).value=v);$('s-avg').checked=set.avg;$('s-base').value=set.base||'';$('s-base').placeholder=autoBase();$('baseHint').textContent='현재 링크: '+shareBase()+'#…';$('s-pass').value=set.pass;$('s-seal').checked=set.seal}
+$('s-base').addEventListener('input',e=>{set.base=e.target.value;$('baseHint').textContent='현재 링크: '+shareBase()+'#…';$('linkBox').hidden=true});
+for(const k of['academy','title','exam','teacher']) $('s-'+k).addEventListener('input',e=>{set[k]=e.target.value;render()});
+[0,1,2].forEach(i=>$('s-c'+i).addEventListener('input',e=>{const v=+e.target.value;if(Number.isFinite(v)){set.cuts[i]=v;render()}}));
+$('s-pass').addEventListener('input',e=>{const v=+e.target.value;if(e.target.value!==''&&Number.isFinite(v)){set.pass=v;renderList();syncScores();render()}});
+$('s-avg').onchange=e=>{set.avg=e.target.checked;render()};$('s-seal').onchange=e=>{set.seal=e.target.checked;render()};
+let armed=false;$('reset').onclick=e=>{if(!armed){armed=true;e.target.textContent='한 번 더 누르면 모든 학생과 설정이 지워집니다';setTimeout(()=>{armed=false;e.target.textContent='전체 초기화'},4000);return}
+  armed=false;e.target.textContent='전체 초기화';S=[blank()];set={...DEF_SET,cuts:[...DEF_SET.cuts]};cur=0;loadSet();renderList();loadForm();render()};
+
+/* ---------- 학부모용 링크 ---------- */
+const CLAUDE_URL='https://claude.ai/artifact/2vA2TyJy6DpEVr3GCyCaxy';
+function autoBase(){const h=location.hostname;let framed=true;try{framed=window.top!==window}catch(e){}return !framed&&/^https?:$/.test(location.protocol)&&h&&!/claude|anthropic/i.test(h)?location.origin+location.pathname:CLAUDE_URL}
+function shareBase(){const b=String(set.base||'').trim().replace(/#.*$/,'');return /^https?:\/\//.test(b)?b:autoBase()}
+const B32='abcdefghijklmnopqrstuvwxyz234567';
+function b32enc(u8){let o='',bits=0,v=0;for(const b of u8){v=(v<<8)|b;bits+=8;while(bits>=5){o+=B32[(v>>>(bits-5))&31];bits-=5}v&=(1<<bits)-1}if(bits>0)o+=B32[(v<<(5-bits))&31];return o}
+function b32dec(t){const o=[];let bits=0,v=0;for(const ch of t){const i=B32.indexOf(ch);if(i<0)throw new Error('bad');v=(v<<5)|i;bits+=5;if(bits>=8){o.push((v>>>(bits-8))&255);bits-=8}v&=(1<<bits)-1}return new Uint8Array(o)}
+const canZ=typeof CompressionStream!=='undefined'&&typeof DecompressionStream!=='undefined';
+async function pipe(u8,St){const st=new Blob([u8]).stream().pipeThrough(new St('deflate-raw'));return new Uint8Array(await new Response(st).arrayBuffer())}
+async function encodeReport(s){
+  const r=calc(s);
+  const P={v:1,s:{name:s.name,school:s.school,grade:s.grade,date:s.date,sc:Object.fromEntries(AREAS.map(a=>[a.k,r.area[a.k]])),
+    wrong:r.items?(r.wrong.size?[...r.wrong].sort((x,y)=>x-y).join(' '):'0'):'',memo:s.memo,pass:s.pass||''},
+    set:{academy:set.academy,title:set.title,exam:set.exam,teacher:set.teacher,cuts:set.cuts,seal:set.seal,pass:set.pass},co:cohort()};
+  const raw=new TextEncoder().encode(JSON.stringify(P));
+  if(canZ){try{return 'rz'+b32enc(await pipe(raw,CompressionStream))}catch(e){}}
+  return 'ru'+b32enc(raw);
+}
+async function decodeHash(h){
+  h=String(h||'').replace(/^#/,'');if(!/^r[zu][a-z2-7]{8,}$/.test(h))return null;
+  let u8=b32dec(h.slice(2));if(h[1]==='z'){if(!canZ)throw new Error('old');u8=await pipe(u8,DecompressionStream)}
+  const P=JSON.parse(new TextDecoder().decode(u8));return P&&P.v===1&&P.s?P:null;
+}
+const linkOf=async s=>shareBase()+'#'+await encodeReport(s);
+let FIXED_CO,previewing=false;
+async function route(){
+  let P=null,err=false;try{P=await decodeHash(location.hash)}catch(e){err=true}
+  if(!P){document.body.classList.remove('viewer');$('viewer').innerHTML='';FIXED_CO=undefined;document.title='국어 성적표 생성기';
+    if(err){document.body.classList.add('viewer');$('viewer').innerHTML='<div class="vmsg">성적표 링크가 올바르지 않습니다.<br>받으신 링크 전체가 복사되었는지 확인해 주세요.</div>';return}
+    render();return}
+  const st={...blank(),...P.s,sc:{...(P.s.sc||{})}};
+  const keep=set;set={...DEF_SET,...(P.set||{})};FIXED_CO=P.co||null;
+  const r=calc(st);let html;
+  try{html=r.complete?report(st,r,FIXED_CO):'<div class="vmsg">성적 정보가 비어 있는 링크입니다.</div>'}finally{set=keep;FIXED_CO=undefined}
+  document.body.classList.add('viewer');
+  $('viewer').innerHTML=(previewing?'<div class="vbar"><button class="btn" id="back">← 생성기로 돌아가기</button><span>학부모가 링크를 열면 이 화면만 보입니다</span></div>':'')+`<div class="sheet vsheet">${html}</div>`;
+  document.title=`${st.name?st.name+' ':''}국어 성적표`;window.scrollTo(0,0);
+  const bk=$('back');if(bk)bk.onclick=()=>{previewing=false;try{history.replaceState(null,'',location.pathname+location.search)}catch(e){location.hash=''}route()};
+}
+window.addEventListener('hashchange',route);
+const need=s=>{if(!calc(s).complete){$('msg').textContent='점수를 모두 입력해야 링크를 만들 수 있습니다.';return false}return true};
+function showLinks(label,text,single){$('linkBox').hidden=false;$('linkLab').textContent=label;$('linkTxt').value=text;const o=$('openLink');o.hidden=!single;if(single)o.href=text;$('msg').textContent=''}
+$('mkLink').onclick=async()=>{const s=S[cur];if(!need(s))return;showLinks(`${s.name||'학생'} 성적표 링크`,await linkOf(s),true)};
+$('allLinks').onclick=async()=>{const list=S.filter(s=>calc(s).complete);if(!list.length){$('msg').textContent='링크를 만들 학생이 없습니다.';return}
+  const lines=[];for(const s of list) lines.push(`${s.name||'(이름 없음)'}\t${await linkOf(s)}`);
+  showLinks(`전체 ${list.length}명 · 엑셀/시트에 붙여넣으면 이름과 링크가 두 칸으로 들어갑니다`,lines.join('\n'),false)};
+$('copyLink').onclick=async()=>{const t=$('linkTxt');try{await navigator.clipboard.writeText(t.value);$('msg').textContent='복사했습니다. 카톡·문자에 붙여넣어 보내세요.'}catch(e){t.focus();t.select();$('msg').textContent='선택된 내용을 Ctrl+C(⌘+C)로 복사하세요.'}};
+$('pvLink').onclick=async()=>{const s=S[cur];if(!need(s))return;previewing=true;const h=await encodeReport(s);if(location.hash==='#'+h)route();else location.hash=h};
+
+loadSet();renderList();loadForm();route();
+document.fonts&&document.fonts.ready.then(fit);
+}
+</script>
+</body>
+</html>
