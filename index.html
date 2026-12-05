@@ -497,19 +497,37 @@ function b32enc(u8){let o='',bits=0,v=0;for(const b of u8){v=(v<<8)|b;bits+=8;wh
 function b32dec(t){const o=[];let bits=0,v=0;for(const ch of t){const i=B32.indexOf(ch);if(i<0)throw new Error('bad');v=(v<<5)|i;bits+=5;if(bits>=8){o.push((v>>>(bits-8))&255);bits-=8}v&=(1<<bits)-1}return new Uint8Array(o)}
 const canZ=typeof CompressionStream!=='undefined'&&typeof DecompressionStream!=='undefined';
 async function pipe(u8,St){const st=new Blob([u8]).stream().pipeThrough(new St('deflate-raw'));return new Uint8Array(await new Response(st).arrayBuffer())}
+const b64e=u8=>{let t='';for(const c of u8)t+=String.fromCharCode(c);return btoa(t).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const b64d=t=>{t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';const r=atob(t);return Uint8Array.from(r,c=>c.charCodeAt(0))};
+const SETK=['academy','title','exam','teacher','cuts','seal','pass'];
 async function encodeReport(s){
-  const r=calc(s);
-  const P={v:1,s:{name:s.name,school:s.school,grade:s.grade,date:s.date,sc:Object.fromEntries(AREAS.map(a=>[a.k,r.area[a.k]])),
-    wrong:r.items?(r.wrong.size?[...r.wrong].sort((x,y)=>x-y).join(' '):'0'):'',memo:s.memo,pass:s.pass||''},
-    set:{academy:set.academy,title:set.title,exam:set.exam,teacher:set.teacher,cuts:set.cuts,seal:set.seal,pass:set.pass},co:cohort()};
-  const raw=new TextEncoder().encode(JSON.stringify(P));
-  if(canZ){try{return 'rz'+b32enc(await pipe(raw,CompressionStream))}catch(e){}}
-  return 'ru'+b32enc(raw);
+  const r=calc(s),co=cohort();
+  const sd={};for(const k of SETK) if(JSON.stringify(set[k])!==JSON.stringify(DEF_SET[k])) sd[k]=set[k];
+  const A=[2,s.name||'',s.school||'',s.grade||'',(s.date||'').replace(/-/g,''),
+    r.items?[...r.wrong].sort((x,y)=>x-y):AREAS.map(a=>r.area[a.k]).join(''),
+    s.pass||'',String(s.memo||'').trim(),
+    co?[co.n,Math.round(co.score*10),...AREAS.map(a=>Math.round(co.avg[a.k]*100))]:0,
+    Object.keys(sd).length?sd:0];
+  while(A.length>5&&(A[A.length-1]===0||A[A.length-1]===''))A.pop();
+  const raw=new TextEncoder().encode(JSON.stringify(A));
+  let best='b'+b64e(raw);
+  if(canZ){try{const z='c'+b64e(await pipe(raw,CompressionStream));if(z.length<best.length)best=z}catch(e){}}
+  return best;
 }
 async function decodeHash(h){
-  h=String(h||'').replace(/^#/,'');if(!/^r[zu][a-z2-7]{8,}$/.test(h))return null;
-  let u8=b32dec(h.slice(2));if(h[1]==='z'){if(!canZ)throw new Error('old');u8=await pipe(u8,DecompressionStream)}
-  const P=JSON.parse(new TextDecoder().decode(u8));return P&&P.v===1&&P.s?P:null;
+  h=String(h||'').replace(/^#/,'');
+  if(/^r[zu][a-z2-7]{8,}$/.test(h)){
+    let u8=b32dec(h.slice(2));if(h[1]==='z'){if(!canZ)throw new Error('old');u8=await pipe(u8,DecompressionStream)}
+    const P=JSON.parse(new TextDecoder().decode(u8));return P&&P.v===1&&P.s?P:null;
+  }
+  if(!/^[bc][A-Za-z0-9_-]{6,}$/.test(h))return null;
+  let u8=b64d(h.slice(1));if(h[0]==='c'){if(!canZ)throw new Error('old');u8=await pipe(u8,DecompressionStream)}
+  const A=JSON.parse(new TextDecoder().decode(u8));if(!Array.isArray(A)||A[0]!==2)throw new Error('bad');
+  const [,name,school,grade,d,sc,pass,memo,co,sd]=A;
+  const st={name,school,grade,date:/^\d{8}$/.test(d||'')?`${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6)}`:'',sc:{},wrong:'',memo:memo||'',pass:pass||''};
+  if(Array.isArray(sc)) st.wrong=sc.length?sc.join(' '):'0'; else AREAS.forEach((a,i)=>st.sc[a.k]=+String(sc)[i]);
+  let C=null;if(Array.isArray(co)){C={n:co[0],score:co[1]/10,avg:{}};AREAS.forEach((a,i)=>C.avg[a.k]=co[2+i]/100)}
+  return {v:2,s:st,set:sd||{},co:C};
 }
 const linkOf=async s=>shareBase()+'#'+await encodeReport(s);
 let FIXED_CO,previewing=false;
