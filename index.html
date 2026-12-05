@@ -223,6 +223,8 @@ body.viewer table.q td{padding:4px 3px}
       <label class="f" for="s-title">성적표 제목</label><input id="s-title">
       <label class="f" for="s-exam">시험명</label><input id="s-exam">
       <label class="f" for="s-teacher">담당 선생님</label><input id="s-teacher" placeholder="비워두면 서명란 생략">
+      <label class="f" for="s-key">링크 저장 비밀번호 <small>(구글 시트 짧은 링크용)</small></label><input id="s-key" autocomplete="off">
+      <p class="hint" id="keyHint"></p>
       <label class="f" for="s-base">링크 주소 <small>(비워두면 자동)</small></label><input id="s-base" inputmode="url" autocomplete="off">
       <p class="hint" id="baseHint"></p>
       <label class="f" for="s-pass">합격 기준 점수 (100점 환산, 이상이면 합격)</label><input id="s-pass" type="number" inputmode="numeric">
@@ -300,7 +302,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const $=id=>document.getElementById(id);
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 
-const DEF_SET={academy:'김정연 국어',title:'하이엔드 입학 테스트 성적표',exam:'2027학년도 예비고1 하이엔드 입학 테스트 · 국어영역',teacher:'김정연',cuts:[88,72,52],avg:true,seal:true,pass:60,base:''};
+const DEF_SET={academy:'김정연 국어',title:'하이엔드 입학 테스트 성적표',exam:'2027학년도 예비고1 하이엔드 입학 테스트 · 국어영역',teacher:'김정연',cuts:[88,72,52],avg:true,seal:true,pass:60,base:'',key:''};
 const blank=()=>({name:'',school:'',grade:'',date:today(),sc:{},wrong:'',memo:'',pass:''});
 const SAMPLE=[
 {name:'김서윤',school:'백석중',grade:'3',date:today(),sc:{},wrong:'9 10 14 17 20 24 25',memo:'수업 집중도가 높고 질문을 적극적으로 하는 학생입니다. 고난도 적용 문항 위주의 하이엔드반 수업에서 충분히 성장할 수 있다고 판단합니다.'},
@@ -479,19 +481,21 @@ function doBulk(replace){
 }
 $('bulkAdd').onclick=()=>doBulk(false);$('bulkReplace').onclick=()=>doBulk(true);
 
-function loadSet(){$('s-academy').value=set.academy;$('s-title').value=set.title;$('s-exam').value=set.exam;$('s-teacher').value=set.teacher;set.cuts.forEach((v,i)=>$('s-c'+i).value=v);$('s-avg').checked=set.avg;$('s-base').value=set.base||'';$('s-base').placeholder=autoBase();$('baseHint').textContent='현재 링크: '+shareBase()+'#…';$('s-pass').value=set.pass;$('s-seal').checked=set.seal}
+function loadSet(){$('s-academy').value=set.academy;$('s-title').value=set.title;$('s-exam').value=set.exam;$('s-teacher').value=set.teacher;set.cuts.forEach((v,i)=>$('s-c'+i).value=v);$('s-avg').checked=set.avg;$('s-base').value=set.base||'';$('s-base').placeholder=autoBase();$('baseHint').textContent='현재 링크: '+shareBase()+'#…';$('s-pass').value=set.pass;$('s-seal').checked=set.seal;$('s-key').value=set.key||'';keyHint()}
+function keyHint(){$('keyHint').textContent=!SHEET_API?'구글 시트 연결 전입니다. 지금은 긴 링크로 만들어집니다.':useSheet()?'✓ 짧은 링크 사용 중 (구글 시트에 저장)':'비밀번호를 입력하면 짧은 링크로 만들어집니다.'}
+$('s-key').addEventListener('input',e=>{set.key=e.target.value;keyHint();persist();$('linkBox').hidden=true});
 $('s-base').addEventListener('input',e=>{set.base=e.target.value;$('baseHint').textContent='현재 링크: '+shareBase()+'#…';$('linkBox').hidden=true});
 for(const k of['academy','title','exam','teacher']) $('s-'+k).addEventListener('input',e=>{set[k]=e.target.value;render()});
 [0,1,2].forEach(i=>$('s-c'+i).addEventListener('input',e=>{const v=+e.target.value;if(Number.isFinite(v)){set.cuts[i]=v;render()}}));
 $('s-pass').addEventListener('input',e=>{const v=+e.target.value;if(e.target.value!==''&&Number.isFinite(v)){set.pass=v;renderList();syncScores();render()}});
 $('s-avg').onchange=e=>{set.avg=e.target.checked;render()};$('s-seal').onchange=e=>{set.seal=e.target.checked;render()};
 let armed=false;$('reset').onclick=e=>{if(!armed){armed=true;e.target.textContent='한 번 더 누르면 모든 학생과 설정이 지워집니다';setTimeout(()=>{armed=false;e.target.textContent='전체 초기화'},4000);return}
-  armed=false;e.target.textContent='전체 초기화';S=[blank()];set={...DEF_SET,cuts:[...DEF_SET.cuts]};cur=0;loadSet();renderList();loadForm();render()};
+  armed=false;e.target.textContent='전체 초기화';S=[blank()];set={...DEF_SET,cuts:[...DEF_SET.cuts],key:set.key};cur=0;loadSet();renderList();loadForm();render()};
 
 /* ---------- 학부모용 링크 ---------- */
 const CLAUDE_URL='https://baekmami-bit.github.io/report/';
 function autoBase(){const h=location.hostname;let framed=true;try{framed=window.top!==window}catch(e){}return !framed&&/^https?:$/.test(location.protocol)&&h&&!/claude|anthropic/i.test(h)?location.origin+location.pathname:CLAUDE_URL}
-function shareBase(){const b=String(set.base||'').trim().replace(/#.*$/,'');return /^https?:\/\//.test(b)?b:autoBase()}
+function shareBase(){const b=String(set.base||'').trim().replace(/[?#].*$/,'');return /^https?:\/\//.test(b)?b:autoBase()}
 const B32='abcdefghijklmnopqrstuvwxyz234567';
 function b32enc(u8){let o='',bits=0,v=0;for(const b of u8){v=(v<<8)|b;bits+=8;while(bits>=5){o+=B32[(v>>>(bits-5))&31];bits-=5}v&=(1<<bits)-1}if(bits>0)o+=B32[(v<<(5-bits))&31];return o}
 function b32dec(t){const o=[];let bits=0,v=0;for(const ch of t){const i=B32.indexOf(ch);if(i<0)throw new Error('bad');v=(v<<5)|i;bits+=5;if(bits>=8){o.push((v>>>(bits-8))&255);bits-=8}v&=(1<<bits)-1}return new Uint8Array(o)}
@@ -500,7 +504,7 @@ async function pipe(u8,St){const st=new Blob([u8]).stream().pipeThrough(new St('
 const b64e=u8=>{let t='';for(const c of u8)t+=String.fromCharCode(c);return btoa(t).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
 const b64d=t=>{t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';const r=atob(t);return Uint8Array.from(r,c=>c.charCodeAt(0))};
 const SETK=['academy','title','exam','teacher','cuts','seal','pass'];
-async function encodeReport(s){
+function buildArray(s){
   const r=calc(s),co=cohort();
   const sd={};for(const k of SETK) if(JSON.stringify(set[k])!==JSON.stringify(DEF_SET[k])) sd[k]=set[k];
   const A=[2,s.name||'',s.school||'',s.grade||'',(s.date||'').replace(/-/g,''),
@@ -509,6 +513,10 @@ async function encodeReport(s){
     co?[co.n,Math.round(co.score*10),...AREAS.map(a=>Math.round(co.avg[a.k]*100))]:0,
     Object.keys(sd).length?sd:0];
   while(A.length>5&&(A[A.length-1]===0||A[A.length-1]===''))A.pop();
+  return A;
+}
+async function encodeReport(s){
+  const A=buildArray(s);
   const raw=new TextEncoder().encode(JSON.stringify(A));
   let best='b'+b64e(raw);
   if(canZ){try{const z='c'+b64e(await pipe(raw,CompressionStream));if(z.length<best.length)best=z}catch(e){}}
@@ -522,17 +530,38 @@ async function decodeHash(h){
   }
   if(!/^[bc][A-Za-z0-9_-]{6,}$/.test(h))return null;
   let u8=b64d(h.slice(1));if(h[0]==='c'){if(!canZ)throw new Error('old');u8=await pipe(u8,DecompressionStream)}
-  const A=JSON.parse(new TextDecoder().decode(u8));if(!Array.isArray(A)||A[0]!==2)throw new Error('bad');
+  return decodeArray(JSON.parse(new TextDecoder().decode(u8)));
+}
+function decodeArray(A){
+  if(!Array.isArray(A)||A[0]!==2)throw new Error('bad');
   const [,name,school,grade,d,sc,pass,memo,co,sd]=A;
   const st={name,school,grade,date:/^\d{8}$/.test(d||'')?`${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6)}`:'',sc:{},wrong:'',memo:memo||'',pass:pass||''};
   if(Array.isArray(sc)) st.wrong=sc.length?sc.join(' '):'0'; else AREAS.forEach((a,i)=>st.sc[a.k]=+String(sc)[i]);
   let C=null;if(Array.isArray(co)){C={n:co[0],score:co[1]/10,avg:{}};AREAS.forEach((a,i)=>C.avg[a.k]=co[2+i]/100)}
   return {v:2,s:st,set:sd||{},co:C};
 }
-const linkOf=async s=>shareBase()+'#'+await encodeReport(s);
+const SHEET_API='https://script.google.com/macros/s/AKfycbw8Pr0wnS2Na9AgY73-Eib-REGBq7gN16UytuEr-oJ9uaRKuSFKgkfQ_tQQaQydGVnw/exec';
+const useSheet=()=>!!(SHEET_API&&String(set.key||'').trim());
+async function saveRemote(list){
+  const res=await fetch(SHEET_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+    body:JSON.stringify({key:String(set.key).trim(),items:list.map(s=>({id:s.rid||'',name:s.name||'',data:buildArray(s)}))})});
+  const j=await res.json();
+  if(!j.ok) throw new Error(j.error==='key'?'링크 저장 비밀번호가 맞지 않습니다. 설정 탭에서 확인해 주세요.':'저장하지 못했습니다.');
+  list.forEach((s,i)=>s.rid=j.ids[i]);persist();return j.ids;
+}
+async function makeLinks(list){
+  const base=shareBase();
+  if(useSheet()){const ids=await saveRemote(list);return ids.map(id=>base+'?'+id)}
+  const out=[];for(const s of list) out.push(base+'#'+await encodeReport(s));return out;
+}
 let FIXED_CO,previewing=false;
 async function route(){
-  let P=null,err=false;try{P=await decodeHash(location.hash)}catch(e){err=true}
+  let P=null,err=false;
+  const q=(location.search.match(/^\?([A-Za-z0-9]{6})$/)||[])[1];
+  if(q&&SHEET_API&&!location.hash){
+    document.body.classList.add('viewer');$('viewer').innerHTML='<div class="vmsg">성적표를 불러오는 중입니다…</div>';
+    try{const j=await (await fetch(SHEET_API+'?id='+q)).json();if(j.ok)P=decodeArray(j.data);else err=true}catch(e){err=true}
+  } else {try{P=await decodeHash(location.hash)}catch(e){err=true}}
   if(!P){document.body.classList.remove('viewer');$('viewer').innerHTML='';FIXED_CO=undefined;document.title='국어 성적표 생성기';
     if(err){document.body.classList.add('viewer');$('viewer').innerHTML='<div class="vmsg">성적표 링크가 올바르지 않습니다.<br>받으신 링크 전체가 복사되었는지 확인해 주세요.</div>';return}
     render();return}
@@ -548,9 +577,12 @@ async function route(){
 window.addEventListener('hashchange',route);
 const need=s=>{if(!calc(s).complete){$('msg').textContent='점수를 모두 입력해야 링크를 만들 수 있습니다.';return false}return true};
 function showLinks(label,text,single){$('linkBox').hidden=false;$('linkLab').textContent=label;$('linkTxt').value=text;const o=$('openLink');o.hidden=!single;if(single)o.href=text;$('msg').textContent=''}
-$('mkLink').onclick=async()=>{const s=S[cur];if(!need(s))return;showLinks(`${s.name||'학생'} 성적표 링크`,await linkOf(s),true)};
+function linkBusy(on){for(const id of['mkLink','allLinks'])$(id).disabled=on;if(on)$('msg').textContent=useSheet()?'구글 시트에 저장하는 중…':''}
+$('mkLink').onclick=async()=>{const s=S[cur];if(!need(s))return;linkBusy(true);
+  try{const [u]=await makeLinks([s]);showLinks(`${s.name||'학생'} 성적표 링크`,u,true)}catch(e){$('msg').textContent=e.message||'링크를 만들지 못했습니다.'}finally{linkBusy(false)}};
 $('allLinks').onclick=async()=>{const list=S.filter(s=>calc(s).complete);if(!list.length){$('msg').textContent='링크를 만들 학생이 없습니다.';return}
-  const lines=[];for(const s of list) lines.push(`${s.name||'(이름 없음)'}\t${await linkOf(s)}`);
+  linkBusy(true);let us;try{us=await makeLinks(list)}catch(e){$('msg').textContent=e.message||'링크를 만들지 못했습니다.';linkBusy(false);return}linkBusy(false);
+  const lines=list.map((s,i)=>`${s.name||'(이름 없음)'}\t${us[i]}`);
   showLinks(`전체 ${list.length}명 · 엑셀/시트에 붙여넣으면 이름과 링크가 두 칸으로 들어갑니다`,lines.join('\n'),false)};
 $('copyLink').onclick=async()=>{const t=$('linkTxt');try{await navigator.clipboard.writeText(t.value);$('msg').textContent='복사했습니다. 카톡·문자에 붙여넣어 보내세요.'}catch(e){t.focus();t.select();$('msg').textContent='선택된 내용을 Ctrl+C(⌘+C)로 복사하세요.'}};
 $('pvLink').onclick=async()=>{const s=S[cur];if(!need(s))return;previewing=true;const h=await encodeReport(s);if(location.hash==='#'+h)route();else location.hash=h};
