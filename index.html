@@ -23,6 +23,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans KR"
 @media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}}
 .side{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;align-self:start;position:sticky;top:14px;max-height:calc(100vh - 28px);overflow:auto}
 @media(max-width:900px){.side{position:static;max-height:none}}
+.notice{background:light-dark(#fff4d6,#3a2f10);color:light-dark(#6b4a00,#ffd98a);border:1px solid light-dark(#f0d48a,#6b5518);border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.55;margin-bottom:14px}
+.notice a{color:inherit;font-weight:700}
+.notice[hidden]{display:none}
 .side h1{font:700 20px/1.25 "Noto Serif KR",serif;margin:0 0 4px}
 .side p.sub{margin:0 0 14px;color:var(--mute);font-size:13px}
 .tabs{display:flex;gap:4px;background:var(--field);padding:4px;border-radius:10px;margin-bottom:14px}
@@ -171,6 +174,7 @@ body.viewer table.q td{padding:4px 3px}
 <body>
 <div class="app">
   <aside class="side">
+    <div class="notice" id="notice" hidden></div>
     <h1>국어 성적표 생성기</h1>
     <p class="sub">2027학년도 예비고1 하이엔드 입학 테스트 · 25문항</p>
     <div class="tabs" role="tablist">
@@ -482,7 +486,13 @@ function doBulk(replace){
 $('bulkAdd').onclick=()=>doBulk(false);$('bulkReplace').onclick=()=>doBulk(true);
 
 function loadSet(){$('s-academy').value=set.academy;$('s-title').value=set.title;$('s-exam').value=set.exam;$('s-teacher').value=set.teacher;set.cuts.forEach((v,i)=>$('s-c'+i).value=v);$('s-avg').checked=set.avg;$('s-base').value=set.base||'';$('s-base').placeholder=autoBase();$('baseHint').textContent='현재 링크: '+shareBase()+'#…';$('s-pass').value=set.pass;$('s-seal').checked=set.seal;$('s-key').value=set.key||'';keyHint()}
-function keyHint(){$('keyHint').textContent=!SHEET_API?'구글 시트 연결 전입니다. 지금은 긴 링크로 만들어집니다.':useSheet()?'✓ 짧은 링크 사용 중 (구글 시트에 저장)':'비밀번호를 입력하면 짧은 링크로 만들어집니다.'}
+const HOME='https://baekmami-bit.github.io/report/';
+const onHome=()=>{let framed=true;try{framed=window.top!==window}catch(e){}return !framed&&location.hostname==='baekmami-bit.github.io'};
+function notice(){const n=$('notice');
+  if(!onHome()){n.hidden=false;n.innerHTML=`이 화면에서는 <b>긴 링크</b>만 만들어져요.<br>짧은 링크는 <a href="${HOME}" target="_blank" rel="noopener">baekmami-bit.github.io/report</a> 에서 만들어 주세요.`}
+  else if(!useSheet()){n.hidden=false;n.innerHTML='짧은 링크를 쓰려면 <b>설정</b> 탭의 <b>링크 저장 비밀번호</b>를 먼저 넣어 주세요.'}
+  else n.hidden=true}
+function keyHint(){notice();$('keyHint').textContent=!SHEET_API?'구글 시트 연결 전입니다. 지금은 긴 링크로 만들어집니다.':useSheet()?'✓ 짧은 링크 사용 중 (구글 시트에 저장)':'비밀번호를 입력하면 짧은 링크로 만들어집니다.'}
 $('s-key').addEventListener('input',e=>{set.key=e.target.value;keyHint();persist();$('linkBox').hidden=true});
 $('s-base').addEventListener('input',e=>{set.base=e.target.value;$('baseHint').textContent='현재 링크: '+shareBase()+'#…';$('linkBox').hidden=true});
 for(const k of['academy','title','exam','teacher']) $('s-'+k).addEventListener('input',e=>{set[k]=e.target.value;render()});
